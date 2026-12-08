@@ -209,6 +209,21 @@ func TestTierRules(t *testing.T) {
 		mustEqual(t, "z", tier(ts, "z"), tierDefault)
 	})
 
+	t.Run("deferred, involved reaching T gives the last tier; blamed still the first", func(t *testing.T) {
+		ts := newTierState(1, "root")
+		ts.deferInvolved = true
+		ts.record("x", []string{"y"})
+		mustEqual(t, "newly moved", ts.promote(), []string{"y"})
+		mustEqual(t, "y", tier(ts, "y"), tierLast)
+		mustEqual(t, "x", tier(ts, "x"), tierFirst)
+		ts.record("x", []string{"y"})
+		mustEqual(t, "moved once", ts.promote(), []string(nil))
+		ts.record("y", []string{"w"})
+		mustEqual(t, "w", ts.promote(), []string{"w"})
+		mustEqual(t, "y blamed leaves the last tier", tier(ts, "y"), tierFirst)
+		mustEqual(t, "w", tier(ts, "w"), tierLast)
+	})
+
 	t.Run("blamed reaching T gives the first tier, even from the second", func(t *testing.T) {
 		ts := newTierState(1, "root")
 		ts.record("a", []string{"y"})

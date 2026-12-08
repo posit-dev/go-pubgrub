@@ -9,6 +9,14 @@ mistaken for a safe patch upgrade.
 
 ## [Unreleased]
 
+### Added
+
+- `Solver.ClashDeferInvolved` (default off): with `ClashThreshold` positive, a package that
+  reaches the count only as an involved one is decided after the default tier instead of
+  before it. Use it with `ClashFirst` so the tier beats a lower version count. Existing
+  settings behave as before. A provider that widens `Depender` can hide such a package from
+  later conflicts, so keep the threshold low (rstudio/package-manager#23391).
+
 ## [0.6.0] - 2026-11-13
 
 ### Added
