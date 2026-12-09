@@ -7,11 +7,12 @@ import (
 )
 
 // Decision tiers. A higher value is decided sooner; the zero value is the
-// default tier every package starts in.
+// default tier every package starts in, and tierLast is decided after it.
 const (
-	tierDefault = iota
-	tierSecond
-	tierFirst
+	tierLast    = -1
+	tierDefault = 0
+	tierSecond  = 1
+	tierFirst   = 2
 )
 
 // clashKind says which situation produced a clash.
@@ -37,6 +38,10 @@ type clash[P comparable] struct {
 type tierState[P comparable] struct {
 	threshold int
 	root      P
+
+	// deferInvolved (Solver.ClashDeferInvolved) sends a package that reaches the
+	// threshold as an involved one to tierLast instead of tierSecond.
+	deferInvolved bool
 
 	blamed, involved map[P]int
 	tier             map[P]int
@@ -87,30 +92,34 @@ func (t *tierState[P]) record(blamed P, involved []P) {
 }
 
 // promote applies the pending promotions and returns the packages that newly
-// entered the second tier.
+// left the default tier as involved ones (to tierSecond, or tierLast).
 func (t *tierState[P]) promote() []P {
 	for _, p := range t.reachedBlamed {
 		t.tier[p] = tierFirst
 	}
-	var newSecond []P
+	involvedTier := tierSecond
+	if t.deferInvolved {
+		involvedTier = tierLast
+	}
+	var moved []P
 	for _, p := range t.reachedInvolved {
 		if t.tier[p] == tierDefault {
-			t.tier[p] = tierSecond
-			newSecond = append(newSecond, p)
+			t.tier[p] = involvedTier
+			moved = append(moved, p)
 		}
 	}
 	t.reachedBlamed, t.reachedInvolved = nil, nil
-	return newSecond
+	return moved
 }
 
-// undoForPromotion drops the earliest decision of any newly second-tier package,
-// and everything after it. It reports whether anything was undone.
-func undoForPromotion[P comparable, S versionset.Set[S]](ps *PartialSolution[P, S], newSecond []P) bool {
-	if len(newSecond) == 0 {
+// undoForPromotion drops the earliest decision of any package promote just
+// moved, and everything after it. It reports whether anything was undone.
+func undoForPromotion[P comparable, S versionset.Set[S]](ps *PartialSolution[P, S], moved []P) bool {
+	if len(moved) == 0 {
 		return false
 	}
-	want := make(map[P]bool, len(newSecond))
-	for _, p := range newSecond {
+	want := make(map[P]bool, len(moved))
+	for _, p := range moved {
 		want[p] = true
 	}
 	for _, a := range ps.Assignments() {

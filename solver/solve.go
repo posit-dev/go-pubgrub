@@ -133,7 +133,7 @@ type Solver[P comparable, S versionset.Set[S]] struct {
 	// The limit is reached, not exceeded: the solve gives up when the Nth
 	// conflict is resolved and more work remains. Stats.Backtracks counts
 	// every BacktrackTo call, so with ClashThreshold above zero the undos that
-	// promote a package to the second tier count too.
+	// move a package to another tier count too.
 	//
 	// Unlike MaxRounds it does not count the decisions made again after each
 	// backjump, so it suits large dependency sets. If both are set, the first
@@ -166,12 +166,14 @@ type Solver[P comparable, S versionset.Set[S]] struct {
 	// it: same decisions, same provider calls, same learned facts.
 	//
 	// When positive, a package that takes part in this many conflicts, in either
-	// role, is decided sooner than packages that have not. A conflict names one
+	// role, is decided sooner than packages that have not, unless
+	// ClashDeferInvolved moves it later. A conflict names one
 	// blamed package and the others involved: a version turned down at decision
 	// time, or the fact conflict analysis ends with. Reaching the count as the
 	// blamed package puts a package in the first tier; reaching it as an involved
-	// one puts it in the second, and a second-tier package that was already decided
-	// has that decision, and all later ones, undone. Learned facts are kept, and
+	// one puts it in the second (or, with ClashDeferInvolved, a tier decided after
+	// the default one), and if it was already decided that decision, and all later
+	// ones, is undone. Learned facts are kept, and
 	// tiers last for the one solve. The order only changes which of several legal
 	// answers is found first.
 	ClashThreshold int
@@ -182,6 +184,13 @@ type Solver[P comparable, S versionset.Set[S]] struct {
 	// first, then the tier. Ignored when ClashThreshold is not positive. Off by
 	// default; the order only changes which of several legal answers is found.
 	ClashFirst bool
+
+	// ClashDeferInvolved, with ClashThreshold positive, puts a package that reaches
+	// the count as an involved one in a tier decided after the default tier,
+	// instead of before it. Its decision is still undone. With ClashFirst it waits
+	// for every default-tier package; without, the tier only breaks rank ties.
+	// Off by default.
+	ClashDeferInvolved bool
 
 	// Test hooks. Both are unexported on purpose: the order is observable only
 	// through the result and the provider's calls.
@@ -283,6 +292,7 @@ func (s *Solver[P, S]) Solve() (*Solution[P, S], error) {
 	var tiers *tierState[P]
 	if s.ClashThreshold > 0 {
 		tiers = newTierState(s.ClashThreshold, s.root)
+		tiers.deferInvolved = s.ClashDeferInvolved
 	}
 	var opts *decideOpts[P, S] // nil keeps the off path on today's code
 
