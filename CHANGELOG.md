@@ -9,6 +9,10 @@ mistaken for a safe patch upgrade.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+Deep independence review waived by Jon Yoder for v0.7.0, 2026-12-09.
+
 ### Added
 
 - `Solver.ClashDeferInvolved` (default off): with `ClashThreshold` positive, a package that
@@ -219,7 +223,8 @@ conflict-driven backjumping, and error reporting.
   `CONTRIBUTING.md` and `docs/ALGORITHM.md`, which lists the sources it was derived
   from.
 
-[Unreleased]: https://github.com/posit-dev/go-pubgrub/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/posit-dev/go-pubgrub/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/posit-dev/go-pubgrub/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/posit-dev/go-pubgrub/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/posit-dev/go-pubgrub/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/posit-dev/go-pubgrub/compare/v0.3.0...v0.4.0
