@@ -213,6 +213,9 @@ type decideOpts[P comparable, S versionset.Set[S]] struct {
 
 	// ord is the StableDiscovery/OwnOrder state. Nil means both are off.
 	ord *packageOrder[P]
+
+	// sawDeps is told each dependency list the provider returns. Nil means no one asks.
+	sawDeps func(pkg P, deps []Dependency[P, S])
 }
 
 func makeDecision[P comparable, S versionset.Set[S]](
@@ -289,6 +292,9 @@ func makeDecision[P comparable, S versionset.Set[S]](
 	}
 
 	observeDeps(ord, pkg, deps)
+	if o != nil && o.sawDeps != nil {
+		o.sawDeps(pkg, deps)
+	}
 
 	// §8: materialize the dependencies BEFORE deciding, so the pre-commit check
 	// below can see them.
