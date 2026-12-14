@@ -196,8 +196,9 @@ type Solver[P comparable, S versionset.Set[S]] struct {
 	// dependencies out of the tallies: none is moved to another tier or has its
 	// decision undone for one, and a clash that involves only them counts for
 	// nothing. A requested package blamed for a clash still counts against the
-	// others involved. So a requested package is never given up to let a package
-	// that clashed with it go first. Off by default.
+	// others involved. So the clash order does not defer a requested package for
+	// one it clashed with; ordinary backtracking can still pick an older one.
+	// Off by default.
 	ClashSpareRequested bool
 
 	// Test hooks. Both are unexported on purpose: the order is observable only
