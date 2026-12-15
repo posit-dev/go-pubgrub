@@ -192,6 +192,15 @@ type Solver[P comparable, S versionset.Set[S]] struct {
 	// Off by default.
 	ClashDeferInvolved bool
 
+	// ClashSpareRequested, with ClashThreshold positive, leaves the root's direct
+	// dependencies out of the tallies: none is moved to another tier or has its
+	// decision undone for one, and a clash that involves only them counts for
+	// nothing. A requested package blamed for a clash still counts against the
+	// others involved. So the clash order does not defer a requested package for
+	// one it clashed with; ordinary backtracking can still pick an older one.
+	// Off by default.
+	ClashSpareRequested bool
+
 	// Test hooks. Both are unexported on purpose: the order is observable only
 	// through the result and the provider's calls.
 	clashHook func(clash[P])
@@ -317,6 +326,17 @@ func (s *Solver[P, S]) Solve() (*Solution[P, S], error) {
 		}
 		if tiers != nil {
 			opts.tierOf = tiers.tierOf
+			if s.ClashSpareRequested {
+				tiers.spared = map[P]bool{}
+				opts.sawDeps = func(pkg P, deps []Dependency[P, S]) {
+					if pkg != s.root {
+						return
+					}
+					for _, d := range deps {
+						tiers.spared[d.Package] = true
+					}
+				}
+			}
 		}
 	}
 

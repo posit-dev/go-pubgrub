@@ -9,6 +9,14 @@ mistaken for a safe patch upgrade.
 
 ## [Unreleased]
 
+### Added
+
+- `Solver.ClashSpareRequested` (default off): with `ClashThreshold` positive, the root's
+  direct dependencies are left out of the clash tallies. None changes tier or has its
+  decision undone for one, and a clash that involves only them counts for nothing. Without
+  it, deferring a requested package walks it down to let the package it clashed with go
+  first, and deferring one decided early (a fixed interpreter) undoes every decision.
+
 ## [0.7.0] - 2026-12-09
 
 Deep independence review waived by Jon Yoder for v0.7.0, 2026-12-09.

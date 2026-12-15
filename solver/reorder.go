@@ -43,6 +43,10 @@ type tierState[P comparable] struct {
 	// threshold as an involved one to tierLast instead of tierSecond.
 	deferInvolved bool
 
+	// spared (Solver.ClashSpareRequested) holds the root's direct dependencies.
+	// They are never tallied, so they keep the default tier. Nil when off.
+	spared map[P]bool
+
 	blamed, involved map[P]int
 	tier             map[P]int
 
@@ -64,14 +68,15 @@ func newTierState[P comparable](threshold int, root P) *tierState[P] {
 func (t *tierState[P]) tierOf(p P) int { return t.tier[p] }
 
 // record counts one clash. A clash blamed on the root, or left with no involved
-// package once the root is dropped, counts for nothing.
+// package once the root and the spared packages are dropped, counts for nothing.
+// A spared blamed package is not tallied, but the others involved still are.
 func (t *tierState[P]) record(blamed P, involved []P) {
 	if blamed == t.root {
 		return
 	}
 	others := make([]P, 0, len(involved))
 	for _, p := range involved {
-		if p != t.root {
+		if p != t.root && !t.spared[p] {
 			others = append(others, p)
 		}
 	}
@@ -79,9 +84,11 @@ func (t *tierState[P]) record(blamed P, involved []P) {
 		return
 	}
 
-	t.blamed[blamed]++
-	if t.blamed[blamed] == t.threshold {
-		t.reachedBlamed = append(t.reachedBlamed, blamed)
+	if !t.spared[blamed] {
+		t.blamed[blamed]++
+		if t.blamed[blamed] == t.threshold {
+			t.reachedBlamed = append(t.reachedBlamed, blamed)
+		}
 	}
 	for _, p := range others {
 		t.involved[p]++
