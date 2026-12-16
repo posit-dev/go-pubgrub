@@ -71,25 +71,30 @@ jobs:
           BENCH_FLAGS: -run ^$ -bench BenchmarkSolve -benchmem -count=10 -benchtime=100ms
         run: |
           set -euo pipefail
-          # Same workload on both sides: run the PR's benchmark and generator
-          # files against the baseline's solver. If they do not compile there
-          # (they use a new API), fall back to the baseline's own files.
-          if [ -f solver/bench_test.go ] && [ -f solver/gen_test.go ]; then
-            mkdir -p "${RUNNER_TEMP}/base-own"
-            for f in bench_test.go gen_test.go; do
-              [ -f "${RUNNER_TEMP}/base/solver/$f" ] && cp "${RUNNER_TEMP}/base/solver/$f" "${RUNNER_TEMP}/base-own/$f"
-              cp "solver/$f" "${RUNNER_TEMP}/base/solver/$f"
-            done
-            if ! go vet -C "${RUNNER_TEMP}/base" ./solver >/dev/null 2>&1; then
-              for f in bench_test.go gen_test.go; do
-                if [ -f "${RUNNER_TEMP}/base-own/$f" ]; then
-                  cp "${RUNNER_TEMP}/base-own/$f" "${RUNNER_TEMP}/base/solver/$f"
-                else
-                  rm -f "${RUNNER_TEMP}/base/solver/$f"
-                fi
-              done
-              echo '### Baseline ran its own benchmark files: the PR'"'"'s did not compile against the baseline solver, so the workloads may differ.' >> "$GITHUB_STEP_SUMMARY"
+          # Same workload on both sides: make the baseline's benchmark and
+          # generator files match the PR's, file by file (a file the PR deleted
+          # is deleted there too). If the baseline's solver cannot build with
+          # them (they use a new API), fall back to the baseline's own files.
+          mkdir -p "${RUNNER_TEMP}/base-own"
+          for f in bench_test.go gen_test.go; do
+            if [ -f "${RUNNER_TEMP}/base/solver/$f" ]; then
+              cp "${RUNNER_TEMP}/base/solver/$f" "${RUNNER_TEMP}/base-own/$f"
             fi
+            if [ -f "solver/$f" ]; then
+              cp "solver/$f" "${RUNNER_TEMP}/base/solver/$f"
+            else
+              rm -f "${RUNNER_TEMP}/base/solver/$f"
+            fi
+          done
+          if ! go test -C "${RUNNER_TEMP}/base" -run '^$' ./solver >/dev/null 2>&1; then
+            for f in bench_test.go gen_test.go; do
+              if [ -f "${RUNNER_TEMP}/base-own/$f" ]; then
+                cp "${RUNNER_TEMP}/base-own/$f" "${RUNNER_TEMP}/base/solver/$f"
+              else
+                rm -f "${RUNNER_TEMP}/base/solver/$f"
+              fi
+            done
+            echo '### Baseline ran its own benchmark files: the PR'"'"'s did not build against the baseline solver, so the workloads may differ.' >> "$GITHUB_STEP_SUMMARY"
           fi
           # shellcheck disable=SC2086
           go test -C "${RUNNER_TEMP}/base" ./solver ${BENCH_FLAGS} | tee "${RUNNER_TEMP}/base.txt"
