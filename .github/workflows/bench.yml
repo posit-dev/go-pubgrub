@@ -1,7 +1,10 @@
-# BenchmarkSolve vs the merge-base (rstudio/package-manager#23650). Not a required check.
+# BenchmarkSolve vs the merge-base (rstudio/package-manager#23650).
+# ADVISORY: this job is not a required check, so a red result does not block a
+# merge until someone makes it required in the branch protection settings.
 #
 # Baseline is the merge-base with the PR's base branch, so only the PR's own
-# change is measured. Runs BenchmarkSolve on the baseline and on the PR head,
+# change is measured; the PR's solver/bench_test.go and gen_test.go run on both
+# sides so the workload is identical. Runs BenchmarkSolve on the baseline and on the PR head,
 # one after the other on one runner, then:
 #   - gates on deterministic metrics (internal/benchgate): decisions, backtracks,
 #     propagate-visits and dependencies-calls must not rise; allocs/op may rise
@@ -48,6 +51,7 @@ jobs:
           go-version: '1.25'
       # benchstat needs Go 1.26+; the benchmarks themselves still run on 1.25.
       - name: Install benchstat
+        continue-on-error: true  # only feeds the wall-time block below
         env:
           GOTOOLCHAIN: go1.27.2
         run: go install golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce
@@ -67,6 +71,26 @@ jobs:
           BENCH_FLAGS: -run ^$ -bench BenchmarkSolve -benchmem -count=10 -benchtime=100ms
         run: |
           set -euo pipefail
+          # Same workload on both sides: run the PR's benchmark and generator
+          # files against the baseline's solver. If they do not compile there
+          # (they use a new API), fall back to the baseline's own files.
+          if [ -f solver/bench_test.go ] && [ -f solver/gen_test.go ]; then
+            mkdir -p "${RUNNER_TEMP}/base-own"
+            for f in bench_test.go gen_test.go; do
+              [ -f "${RUNNER_TEMP}/base/solver/$f" ] && cp "${RUNNER_TEMP}/base/solver/$f" "${RUNNER_TEMP}/base-own/$f"
+              cp "solver/$f" "${RUNNER_TEMP}/base/solver/$f"
+            done
+            if ! go vet -C "${RUNNER_TEMP}/base" ./solver >/dev/null 2>&1; then
+              for f in bench_test.go gen_test.go; do
+                if [ -f "${RUNNER_TEMP}/base-own/$f" ]; then
+                  cp "${RUNNER_TEMP}/base-own/$f" "${RUNNER_TEMP}/base/solver/$f"
+                else
+                  rm -f "${RUNNER_TEMP}/base/solver/$f"
+                fi
+              done
+              echo '### Baseline ran its own benchmark files: the PR'"'"'s did not compile against the baseline solver, so the workloads may differ.' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           # shellcheck disable=SC2086
           go test -C "${RUNNER_TEMP}/base" ./solver ${BENCH_FLAGS} | tee "${RUNNER_TEMP}/base.txt"
           # shellcheck disable=SC2086
